@@ -177,10 +177,12 @@ def restore_content(frame, src, keys):
         frame[key] = pframe[key]
 
 
-def write_json(frame, pframes, extra_particles, output_dir: Path, filenames: List):
+def write_json(
+    frame, pframes, extra_particles, output_dir: Optional[Path], filenames: List[str]
+):
     uid = get_uid(frame)
 
-    LOGGER.info(f"{uid} - Writing JSON file...")
+    LOGGER.info(f"{uid} - Preparing JSON event...")
 
     pnf = frame_packet_to_i3live_json(
         i3live_json_to_frame_packet(
@@ -248,6 +250,10 @@ def write_json(frame, pframes, extra_particles, output_dir: Path, filenames: Lis
                     edep += e0 - e1
         fullmsg["true"]["emuin"] = edep
 
+    if output_dir is None:
+        filenames.append(json.dumps(fullmsg))
+        return
+
     jf = f'{fullmsg["unique_id"]}.sub{uid[2]:03}.json'
     with open(output_dir / jf, "w") as f:
         json.dump(fullmsg, f)
@@ -275,13 +281,17 @@ def i3_to_json(
     i3s: List[str],
     extra: List[str],
     basegcd: str,
-    output_dir: Path,
+    output_dir: Optional[Path],
     out: str,
     nframes: Optional[int],
 ) -> List[str]:
-    """Convert I3 file to JSON realtime format"""
+    """Convert I3 events to JSON in processing order.
 
-    filenames: List[str] = []
+    Pass a directory to write files and return their names, or None to return
+    JSON strings without writing JSON files. The optional I3 output is independent.
+    """
+
+    results: List[str] = []
 
     pframes = extract_pframes(i3files=i3s)
 
@@ -338,7 +348,7 @@ def i3_to_json(
         pframes=pframes,
         extra_particles=extra,
         output_dir=output_dir,
-        filenames=filenames,
+        filenames=results,
         If=lambda f: filter_globals.EHEAlertFilter in f,
     )
 
@@ -356,7 +366,7 @@ def i3_to_json(
         tray.Execute(nframes)
     tray.Finish()
 
-    return filenames
+    return results
 
 
 def main():
